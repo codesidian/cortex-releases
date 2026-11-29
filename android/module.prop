@@ -1,0 +1,6 @@
+id=cortex-agent
+name=Cortex agent
+version=@VERSION@
+versionCode=@VERSION_CODE@
+author=codesidian
+description=Codesidian Cortex agent: end-to-end encrypted remote management. Runs as root from /data/adb/cortex.
