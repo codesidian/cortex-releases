@@ -64,6 +64,39 @@ minisign -Vm manifest.json -P RWTMOMNGPMMYeyHWCdx4DV3efXIN/mUZ/4HpLKOV2bT5A7/L8u
 (Get-FileHash install.ps1).Hash.ToLower() -eq (Get-Content -Raw manifest.json | ConvertFrom-Json).installers.'install.ps1'.sha256
 ```
 
+### Android (rooted, Magisk)
+
+Needs a 64-bit ARM phone rooted with Magisk (v20.4+). The module is the same
+signed aarch64 Linux binary plus a boot script, so it enrolls and
+self-updates like any other machine.
+
+1. On your computer, download `manifest.json`, `manifest.json.minisig` and
+   `cortex-agent-<version>-android-magisk.zip` from the latest release, check
+   the manifest with `minisign -Vm manifest.json -P <key>` as above, and check
+   that the zip's SHA-256 equals `installers."android-magisk.zip".sha256` in it.
+2. Copy the zip to the phone, install it in the Magisk app (Modules, Install
+   from storage) and reboot.
+3. From a root shell (`su`):
+
+   ```sh
+   cortex-agent enroll --code <ENROLLMENT_CODE> --fingerprint <FINGERPRINT>
+   ```
+
+The module installs the agent into `/data/adb/cortex` (keys, policy, logs,
+binary; root only), links `/system/bin/cortex-agent` to it, writes the
+read-only local policy if there is none, and starts a supervisor at every boot
+that restarts the agent after a crash or a self-update. It also adds
+`/system/etc/resolv.conf` (Cloudflare and Google DNS), because the static
+binary can't use Android's own resolver; Android apps don't read that file.
+
+- Log: `/data/adb/cortex/agent.log`
+- Stop and keep stopped: `cortex-agent uninstall`; start again: `cortex-agent install`
+- Stay reachable in deep sleep (costs battery): `touch /data/adb/cortex/wakelock`, then reboot
+- Docker and OpenClaw are not offered on Android. Services, logs and the
+  firewall pages show little, since Android has no systemd, journal or ufw.
+- Removing the module keeps `/data/adb/cortex`; run `cortex-agent unenroll`
+  first to forget the phone, or `rm -rf /data/adb/cortex` afterwards.
+
 ### Options
 
 A new machine gets a local command policy before it enrolls: `read-only` by
@@ -82,7 +115,7 @@ in the (verified) script.
 ```bash
 minisign -Vm manifest.json -p minisign.pub   # or minisign-next.pub (backup key)
 minisign -Vm install.sh -p minisign.pub
-sha256sum cortex-agent-* install.sh install.ps1   # compare with manifest.json
+sha256sum cortex-agent-* install.sh install.ps1   # compare with manifest.json (the Android zip is under installers)
 ```
 
 ## Publish
